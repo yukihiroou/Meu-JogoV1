@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Daniel e Maytê</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1324;
+      font-family: 'Press Start 2P', monospace;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Tela Inicial */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: radial-gradient(circle at center, rgba(13, 19, 36, 0.25) 0%, rgba(10, 14, 28, 0.72) 100%);
+      z-index: 20;
+      transition: opacity 0.5s ease;
+    }
+
+    #title-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-box {
+      background: rgba(20, 22, 36, 0.85);
+      border: 3px solid #f4d38c;
+      box-shadow: 0 0 0 3px #141624, 0 8px 24px rgba(0, 0, 0, 0.6);
+      padding: 16px 26px;
+      text-align: center;
+      color: #fff4d6;
+    }
+
+    .title-box h1 {
+      font-size: clamp(16px, 3.2vw, 28px);
+      line-height: 1.4;
+      text-shadow: 3px 3px 0 #4a1e35;
+      color: #ffd9e3;
+    }
+
+    .title-box p {
+      margin-top: 8px;
+      font-size: clamp(8px, 1.3vw, 11px);
+      color: #f4d38c;
+    }
+
+    #start-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(10px, 1.8vw, 14px);
+      color: #fff;
+      background: #c9466e;
+      border: 3px solid #ffd9e3;
+      box-shadow: 0 4px 0 #6e1c38, 0 8px 20px rgba(0, 0, 0, 0.5);
+      padding: 14px 24px;
+      cursor: pointer;
+    }
+
+    #start-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #6e1c38;
+    }
+
+    /* HUD e Controles Mobile */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    #hud.active {
+      display: block;
+    }
+
+    .hud-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 22, 36, 0.78);
+      border: 2px solid #f4d38c;
+      color: #fff4d6;
+      padding: 6px 14px;
+      font-size: 9px;
+      white-space: nowrap;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* Joystick Virtual */
+    #joystick-zone {
+      position: absolute;
+      left: 24px;
+      bottom: 24px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(255, 244, 214, 0.14);
+      border: 3px solid rgba(244, 211, 140, 0.55);
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 217, 227, 0.78);
+      border: 3px solid #fff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    /* Botão Coração */
+    #heart-btn {
+      position: absolute;
+      right: 28px;
+      bottom: 32px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(201, 70, 110, 0.88);
+      border: 3px solid #ffd9e3;
+      box-shadow: 0 4px 0 #6e1c38, 0 6px 16px rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 28px;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #heart-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #6e1c38;
+    }
+
+    /* Aviso de erro/diagnóstico */
+    #err-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: 92vw;
+      background: rgba(48, 14, 28, 0.94);
+      border: 2px solid #ff6b93;
+      color: #ffd9e3;
+      padding: 8px 12px;
+      font-size: 8px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    /* Aviso para girar o celular se estiver em pé */
+    #rotate-hint {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 19, 36, 0.94);
+      color: #f4d38c;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    @media (orientation: portrait) and (max-width: 900px) {
+      #rotate-hint {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="rotate-hint">
+    <div style="font-size: 32px;">↻</div>
+    <div>Gire o celular para a horizontal<br/>para jogar <b>Daniel e Maytê</b> ♥</div>
+  </div>
+
+  <div id="title-screen">
+    <div class="title-box">
+      <h1>Daniel e Maytê</h1>
+      <p>Noite no Parque</p>
+    </div>
+    <button id="start-btn" type="button">♥ Começar o passeio</button>
+  </div>
+
+  <div id="hud">
+    <div class="hud-badge">♥ Daniel e Maytê</div>
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <button id="heart-btn" type="button" aria-label="Carinho">♥</button>
+  </div>
+
+  <div id="err-banner"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    const errBanner = document.getElementById('err-banner');
+    const titleScreen = document.getElementById('title-screen');
+    const hud = document.getElementById('hud');
+    const startBtn = document.getElementById('start-btn');
+    const heartBtn = document.getElementById('heart-btn');
+
+    function showError(msg) {
+      errBanner.textContent = msg;
+      errBanner.style.display = 'block';
+    }
+
+    let started = false;
+    let onHeart = null;
+
+    startBtn.addEventListener('click', () => {
+      started = true;
+      titleScreen.classList.add('hidden');
+      hud.classList.add('active');
+      if (onHeart) onHeart();
+    });
+
+    async function loadThree() {
+      try {
+        return await import('three');
+      } catch (_) {
+        return await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+      }
+    }
+
+    const THREE = await loadThree().catch(() => null);
+    if (!THREE) {
+      showError('Falha ao carregar Three.js. Confira sua conexão ou o GitHub Pages.');
+    } else {
+      try {
+        // === CONFIGURAÇÃO PIXELADA 3D ===
+        const PIXEL_SCALE = 3;
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.BasicShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172e);
+        scene.fog = new THREE.FogExp2(0x0f172e, 0.032);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+
+        function resize() {
+          const w = Math.max(160, Math.floor(window.innerWidth / PIXEL_SCALE));
+          const h = Math.max(90, Math.floor(window.innerHeight / PIXEL_SCALE));
+          renderer.setSize(w, h, false);
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // === ILUMINAÇÃO NOTURNA ACONCHEGANTE ===
+        const hemiLight = new THREE.HemisphereLight(0x5c73b8, 0x1c2b22, 0.75);
+        scene.add(hemiLight);
+
+        const moonLight = new THREE.DirectionalLight(0xaec4ff, 0.55);
+        moonLight.position.set(12, 22, 10);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.set(512, 512);
+        scene.add(moonLight);
+
+        // === TEXTURAS PROCEDURAIS PIXELADAS ===
+        function makePixelTexture(drawFn, size = 16) {
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext('2d');
+          drawFn(ctx, size);
+          const tex = new THREE.CanvasTexture(c);
+          tex.magFilter = THREE.NearestFilter;
+          tex.minFilter = THREE.NearestFilter;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          return tex;
+        }
+
+        const grassTex = makePixelTexture((ctx, s) => {
+          ctx.fillStyle = '#2c4a32';
+          ctx.fillRect(0, 0, s, s);
+          const colors = ['#35583a', '#243d29', '#3f6644'];
+          for (let i = 0; i < 40; i++) {
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.fillRect(Math.floor(Math.random() * s), Math.floor(Math.random() * s), 2, 2);
+          }
+        });
+        grassTex.repeat.set(20, 20);
+
+        const pathTex = makePixelTexture((ctx, s) => {
+          ctx.fillStyle = '#6f6556';
+          ctx.fillRect(0, 0, s, s);
+          ctx.fillStyle = '#847866';
+          ctx.fillRect(1, 1, 6, 6);
+          ctx.fillRect(9, 1, 6, 6);
+          ctx.fillRect(1, 9, 6, 6);
+          ctx.fillRect(9, 9, 6, 6);
+          ctx.fillStyle = '#5c5346';
+          ctx.fillRect(0, 7, s, 1);
+          ctx.fillRect(7, 0, 1, s);
+        });
+        pathTex.repeat.set(2.5, 16);
+
+        // === CHÃO E CAMINHO ===
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(60, 60),
+          new THREE.MeshLambertMaterial({ map: grassTex })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const walkway = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, 0.08, 42),
+          new THREE.MeshLambertMaterial({ map: pathTex })
+        );
+        walkway.position.y = 0.01;
+        walkway.receiveShadow = true;
+        scene.add(walkway);
+
+        // Estrelas no céu
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = [];
+        for (let i = 0; i < 160; i++) {
+          const r = 35 + Math.random() * 20;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.random() * Math.PI * 0.42;
+          starPositions.push(
+            Math.cos(theta) * Math.sin(phi) * r,
+            Math.cos(phi) * r + 5,
+            Math.sin(theta) * Math.sin(phi) * r
+          );
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfff7dc, size: 0.35 }));
+        scene.add(stars);
+
+        // === POSTES DE LUZ ===
+        function addLamp(x, z) {
+          const group = new THREE.Group();
+          group.position.set(x, 0, z);
+
+          const poleMat = new THREE.MeshLambertMaterial({ color: 0x2f3542 });
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), poleMat);
+          base.position.y = 0.175;
+          group.add(base);
+
+          const pole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.6, 0.18), poleMat);
+          pole.position.y = 2.0;
+          pole.castShadow = true;
+          group.add(pole);
+
+          const lampHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.55, 0.55),
+            new THREE.MeshBasicMaterial({ color: 0xffdf85 })
+          );
+          lampHead.position.y = 3.9;
+          group.add(lampHead);
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.7), poleMat);
+          cap.position.y = 4.22;
+          group.add(cap);
+
+          const light = new THREE.PointLight(0xffcb6b, 6.5, 11, 1.5);
+          light.position.y = 3.7;
+          group.add(light);
+
+          scene.add(group);
+        }
+
+        addLamp(-2.7, 6);
+        addLamp(2.7, 1);
+        addLamp(-2.7, -5);
+        addLamp(2.7, -11);
+
+        // === BANCOS DE MADEIRA ===
+        function addBench(x, z, rotY = 0) {
+          const group = new THREE.Group();
+          group.position.set(x, 0, z);
+          group.rotation.y = rotY;
+
+          const woodMat = new THREE.MeshLambertMaterial({ color: 0x8f5b34 });
+          const legMat = new THREE.MeshLambertMaterial({ color: 0x2f3542 });
+
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 0.65), woodMat);
+          seat.position.y = 0.48;
+          seat.castShadow = true;
+          group.add(seat);
+
+          const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.52, 0.12), woodMat);
+          back.position.set(0, 0.85, -0.26);
+          back.rotation.x = -0.14;
+          back.castShadow = true;
+          group.add(back);
+
+          for (const lx of [-0.68, 0.68]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.5), legMat);
+            leg.position.set(lx, 0.24, 0);
+            group.add(leg);
+          }
+
+          scene.add(group);
+        }
+
+        addBench(3.1, 4.2, -Math.PI / 2);
+        addBench(-3.1, -1.8, Math.PI / 2);
+        addBench(3.1, -7.8, -Math.PI / 2);
+
+        // === ÁRVORES LOW-POLY ===
+        const treePositions = [
+          [-6.5, 8], [7, 7], [-7.2, 2], [6.8, -2], [-6.2, -6], [7.5, -7],
+          [-5.5, -12], [6, -13], [-10, 5], [10, 4], [-11, -3], [11, -4],
+          [-3, 14], [3.8, 13], [-9, -11], [9.5, -12]
+        ];
+
+        treePositions.forEach(([x, z], i) => {
+          const group = new THREE.Group();
+          group.position.set(x, 0, z);
+          const scale = 0.85 + (i % 3) * 0.2;
+          group.scale.setScalar(scale);
+
+          const trunk = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 2.2, 0.55),
+            new THREE.MeshLambertMaterial({ color: 0x5c3d28 })
+          );
+          trunk.position.y = 1.1;
+          trunk.castShadow = true;
+          group.add(trunk);
+
+          const leafMat = new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? 0x3b693c : 0x2f5934 });
+          const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), leafMat);
+          crown1.position.set(0, 3.1, 0);
+          crown1.castShadow = true;
+          group.add(crown1);
+
+          const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), leafMat);
+          crown2.position.set(0.65, 2.75, 0.35);
+          group.add(crown2);
+
+          scene.add(group);
+        });
+
+        // === FLORES NO GRAMADO ===
+        const flowerColors = [0xff8fab, 0xffd166, 0xffffff, 0xb8e0d2];
+        for (let i = 0; i < 36; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const fx = side * (2.8 + Math.random() * 6.5);
+          const fz = -14 + Math.random() * 26;
+          const flower = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.18, 0.18),
+            new THREE.MeshBasicMaterial({ color: flowerColors[i % flowerColors.length] })
+          );
+          flower.position.set(fx, 0.12, fz);
+          scene.add(flower);
+        }
+
+        // === CRIAÇÃO DOS PERSONAGENS (DANIEL & MAYTÊ) ===
+        function createCharacter(opts) {
+          const root = new THREE.Group();
+          const bodyPivot = new THREE.Group();
+          root.add(bodyPivot);
+
+          const skinMat = new THREE.MeshLambertMaterial({ color: opts.skin });
+          const hairMat = new THREE.MeshLambertMaterial({ color: opts.hair });
+          const jacketMat = new THREE.MeshLambertMaterial({ color: opts.jacket });
+          const shirtMat = new THREE.MeshLambertMaterial({ color: opts.shirt });
+          const pantsMat = new THREE.MeshLambertMaterial({ color: opts.pants });
+          const shoeMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+          const soleMat = new THREE.MeshLambertMaterial({ color: 0xf0f0f0 });
+
+          const legGeo = new THREE.BoxGeometry(0.24, 0.56, 0.24);
+          const leftLeg = new THREE.Group();
+          leftLeg.position.set(-0.15, 0.62, 0);
+          const leftLegMesh = new THREE.Mesh(legGeo, pantsMat);
+          leftLegMesh.position.y = -0.26;
+          leftLegMesh.castShadow = true;
+          leftLeg.add(leftLegMesh);
+          const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.34), shoeMat);
+          leftShoe.position.set(0, -0.54, 0.04);
+          leftLeg.add(leftShoe);
+          const leftSole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.34), soleMat);
+          leftSole.position.set(0, -0.60, 0.04);
+          leftLeg.add(leftSole);
+          bodyPivot.add(leftLeg);
+
+          const rightLeg = leftLeg.clone();
+          rightLeg.position.set(0.15, 0.62, 0);
+          bodyPivot.add(rightLeg);
+
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.62, 0.34), jacketMat);
+          torso.position.y = 0.94;
+          torso.castShadow = true;
+          bodyPivot.add(torso);
+
+          const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.36), shirtMat);
+          innerShirt.position.set(0, 0.95, 0.01);
+          bodyPivot.add(innerShirt);
+
+          const necklace = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.12, 0.05),
+            new THREE.MeshBasicMaterial({ color: opts.necklace })
+          );
+          necklace.position.set(0, 1.07, 0.2);
+          bodyPivot.add(necklace);
+
+          if (opts.hasBag) {
+            const strap = new THREE.Mesh(
+              new THREE.BoxGeometry(0.08, 0.72, 0.38),
+              new THREE.MeshLambertMaterial({ color: 0xa62639 })
+            );
+            strap.position.set(0, 0.94, 0);
+            strap.rotation.z = 0.6;
+            bodyPivot.add(strap);
+
+            const bag = new THREE.Mesh(
+              new THREE.BoxGeometry(0.22, 0.26, 0.28),
+              new THREE.MeshLambertMaterial({ color: 0x992032 })
+            );
+            bag.position.set(0.35, 0.68, 0.02);
+            bodyPivot.add(bag);
+          }
+
+          const armGeo = new THREE.BoxGeometry(0.2, 0.52, 0.22);
+          const leftArm = new THREE.Group();
+          leftArm.position.set(-0.39, 1.18, 0);
+          const lArmMesh = new THREE.Mesh(armGeo, jacketMat);
+          lArmMesh.position.y = -0.24;
+          lArmMesh.castShadow = true;
+          leftArm.add(lArmMesh);
+          const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), skinMat);
+          lHand.position.y = -0.52;
+          leftArm.add(lHand);
+          bodyPivot.add(leftArm);
+
+          const rightArm = leftArm.clone();
+          rightArm.position.set(0.39, 1.18, 0);
+          bodyPivot.add(rightArm);
+
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.58), skinMat);
+          head.position.y = 1.56;
+          head.castShadow = true;
+          bodyPivot.add(head);
+
+          const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1414 });
+          const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.05), eyeMat);
+          leftEye.position.set(-0.14, 1.56, 0.29);
+          bodyPivot.add(leftEye);
+          const rightEye = leftEye.clone();
+          rightEye.position.x = 0.14;
+          bodyPivot.add(rightEye);
+
+          const blushMat = new THREE.MeshBasicMaterial({ color: 0xf29cb2 });
+          const leftBlush = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.04), blushMat);
+          leftBlush.position.set(-0.2, 1.47, 0.29);
+          bodyPivot.add(leftBlush);
+          const rightBlush = leftBlush.clone();
+          rightBlush.position.x = 0.2;
+          bodyPivot.add(rightBlush);
+
+          const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.66), hairMat);
+          hairTop.position.set(0, 1.88, -0.02);
+          bodyPivot.add(hairTop);
+
+          const hairBack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.68, opts.longHair ? 0.92 : 0.45, 0.28),
+            hairMat
+          );
+          hairBack.position.set(0, opts.longHair ? 1.42 : 1.66, -0.26);
+          bodyPivot.add(hairBack);
+
+          const curlOffsets = opts.longHair
+            ? [[-0.35, 1.62, 0.02], [0.35, 1.62, 0.02], [-0.36, 1.32, -0.02], [0.36, 1.32, -0.02], [-0.32, 1.05, -0.1], [0.32, 1.05, -0.1]]
+            : [[-0.34, 1.78, 0.05], [0.34, 1.78, 0.05], [0, 1.98, 0.12], [-0.2, 1.98, 0.18], [0.2, 1.98, 0.18]];
+          curlOffsets.forEach(([cx, cy, cz]) => {
+            const curl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.24), hairMat);
+            curl.position.set(cx, cy, cz);
+            bodyPivot.add(curl);
+          });
+
+          if (opts.earrings) {
+            const pearlMat = new THREE.MeshBasicMaterial({ color: 0xfff8f0 });
+            const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), pearlMat);
+            e1.position.set(-0.33, 1.45, 0.06);
+            bodyPivot.add(e1);
+            const e2 = e1.clone();
+            e2.position.x = 0.33;
+            bodyPivot.add(e2);
+          }
+
+          root.userData = { bodyPivot, leftLeg, rightLeg, leftArm, rightArm, walkTime: 0, bounceVel: 0, bounceY: 0 };
+          return root;
+        }
+
+        const mayte = createCharacter({
+          skin: 0xdca785, hair: 0x261712, jacket: 0x1b1d24, shirt: 0xf4f1ea,
+          pants: 0x3b6088, necklace: 0xf4c44e, hasBag: true, longHair: true, earrings: true
+        });
+        mayte.position.set(0.65, 0, 5.2);
+        scene.add(mayte);
+
+        const daniel = createCharacter({
+          skin: 0xdca888, hair: 0x241712, jacket: 0x222630, shirt: 0x181a20,
+          pants: 0x335378, necklace: 0xd6dde8, hasBag: false, longHair: false, earrings: false
+        });
+        daniel.position.set(-0.65, 0, 5.2);
+        scene.add(daniel);
+
+        // === CORAÇÕES PIXELADOS ===
+        const hearts = [];
+        const heartTex = makePixelTexture((ctx, s) => {
+          ctx.clearRect(0, 0, s, s);
+          const pattern = [
+            '..xx..xx..',
+            '.xxxxxxxx.',
+            'xxxxxxxxxx',
+            'xxxxxxxxxx',
+            '.xxxxxxxx.',
+            '..xxxxxx..',
+            '...xxxx...',
+            '....xx....'
+          ];
+          ctx.fillStyle = '#ff6b93';
+          pattern.forEach((row, y) => {
+            [...row].forEach((ch, x) => {
+              if (ch === 'x') ctx.fillRect(x + 3, y + 4, 1, 1);
+            });
+          });
+        }, 16);
+
+        function spawnHeart(x, y, z) {
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true }));
+          sprite.position.set(x + (Math.random() - 0.5) * 0.8, y, z + (Math.random() - 0.5) * 0.8);
+          sprite.scale.set(0.55, 0.55, 1);
+          sprite.userData = { vy: 0.9 + Math.random() * 0.8, life: 1.5 };
+          scene.add(sprite);
+          hearts.push(sprite);
+        }
+
+        function triggerHeartBurst() {
+          const cx = (mayte.position.x + daniel.position.x) * 0.5;
+          const cz = (mayte.position.z + daniel.position.z) * 0.5;
+          for (let i = 0; i < 8; i++) {
+            spawnHeart(cx, 1.85 + Math.random() * 0.5, cz);
+          }
+          mayte.userData.bounceVel = 3.2;
+          daniel.userData.bounceVel = 3.2;
+        }
+        onHeart = triggerHeartBurst;
+
+        // === CONTROLES ===
+        let titleAngle = 0;
+        const input = { x: 0, y: 0 };
+        const keys = {};
+
+        heartBtn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          triggerHeartBurst();
+        });
+
+        window.addEventListener('keydown', (e) => {
+          keys[e.key.toLowerCase()] = true;
+          if (e.code === 'Space' && started) triggerHeartBurst();
+        });
+        window.addEventListener('keyup', (e) => {
+          keys[e.key.toLowerCase()] = false;
+        });
+
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyActive = false;
+        const joyMax = 36;
+
+        function updateJoystick(clientX, clientY) {
+          const rect = joyZone.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = clientX - cx;
+          let dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > joyMax) {
+            dx = (dx / dist) * joyMax;
+            dy = (dy / dist) * joyMax;
+          }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          input.x = dx / joyMax;
+          input.y = dy / joyMax;
+        }
+
+        joyZone.addEventListener('pointerdown', (e) => {
+          joyActive = true;
+          joyZone.setPointerCapture(e.pointerId);
+          updateJoystick(e.clientX, e.clientY);
+        });
+        joyZone.addEventListener('pointermove', (e) => {
+          if (!joyActive) return;
+          updateJoystick(e.clientX, e.clientY);
+        });
+        function resetJoystick() {
+          joyActive = false;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+          input.x = 0;
+          input.y = 0;
+        }
+        joyZone.addEventListener('pointerup', resetJoystick);
+        joyZone.addEventListener('pointercancel', resetJoystick);
+
+        function animateChar(char, moving, dt) {
+          const u = char.userData;
+          if (moving) {
+            u.walkTime += dt * 10;
+            const swing = Math.sin(u.walkTime) * 0.55;
+            u.leftLeg.rotation.x = swing;
+            u.rightLeg.rotation.x = -swing;
+            u.leftArm.rotation.x = -swing * 0.7;
+            u.rightArm.rotation.x = swing * 0.7;
+          } else {
+            u.leftLeg.rotation.x *= 0.8;
+            u.rightLeg.rotation.x *= 0.8;
+            u.leftArm.rotation.x *= 0.8;
+            u.rightArm.rotation.x *= 0.8;
+          }
+
+          if (u.bounceY > 0 || u.bounceVel !== 0) {
+            u.bounceY += u.bounceVel * dt;
+            u.bounceVel -= 14 * dt;
+            if (u.bounceY <= 0) {
+              u.bounceY = 0;
+              u.bounceVel = 0;
+            }
+          }
+          u.bodyPivot.position.y = u.bounceY;
+        }
+
+        // === LOOP PRINCIPAL ===
+        let lastTime = performance.now();
+        let ambientHeartTimer = 0;
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+
+          if (!started) {
+            titleAngle += dt * 0.25;
+            const midX = (mayte.position.x + daniel.position.x) * 0.5;
+            const midZ = (mayte.position.z + daniel.position.z) * 0.5;
+            camera.position.set(midX + Math.sin(titleAngle) * 5.2, 2.7, midZ + Math.cos(titleAngle) * 5.2);
+            camera.lookAt(midX, 1.3, midZ);
+
+            ambientHeartTimer += dt;
+            if (ambientHeartTimer > 0.9) {
+              ambientHeartTimer = 0;
+              spawnHeart(midX, 2.1, midZ);
+            }
+          } else {
+            let mx = input.x;
+            let mz = input.y;
+            if (keys['a'] || keys['arrowleft']) mx -= 1;
+            if (keys['d'] || keys['arrowright']) mx += 1;
+            if (keys['w'] || keys['arrowup']) mz -= 1;
+            if (keys['s'] || keys['arrowdown']) mz += 1;
+
+            const mLen = Math.hypot(mx, mz);
+            const mayteMoving = mLen > 0.1;
+            if (mayteMoving) {
+              const nx = mx / Math.max(1, mLen);
+              const nz = mz / Math.max(1, mLen);
+              const speed = 4.2;
+              mayte.position.x = THREE.MathUtils.clamp(mayte.position.x + nx * speed * dt, -10.5, 10.5);
+              mayte.position.z = THREE.MathUtils.clamp(mayte.position.z + nz * speed * dt, -15, 12);
+              mayte.rotation.y = Math.atan2(nx, nz);
+            }
+            animateChar(mayte, mayteMoving, dt);
+
+            const dx = mayte.position.x - daniel.position.x;
+            const dz = mayte.position.z - daniel.position.z;
+            const dist = Math.hypot(dx, dz);
+            let danielMoving = false;
+            if (dist > 1.35) {
+              danielMoving = true;
+              const dSpeed = Math.min(4.0, (dist - 1.1) * 3.1);
+              daniel.position.x += (dx / dist) * dSpeed * dt;
+              daniel.position.z += (dz / dist) * dSpeed * dt;
+            }
+            daniel.rotation.y = Math.atan2(dx, dz);
+            animateChar(daniel, danielMoving, dt);
+
+            const camTargetX = mayte.position.x * 0.85;
+            const camTargetZ = mayte.position.z + 6.4;
+            camera.position.x += (camTargetX - camera.position.x) * 4.5 * dt;
+            camera.position.y += (3.8 - camera.position.y) * 4.5 * dt;
+            camera.position.z += (camTargetZ - camera.position.z) * 4.5 * dt;
+            camera.lookAt(mayte.position.x, 1.1, mayte.position.z - 0.5);
+          }
+
+          for (let i = hearts.length - 1; i >= 0; i--) {
+            const h = hearts[i];
+            h.position.y += h.userData.vy * dt;
+            h.userData.life -= dt;
+            h.material.opacity = Math.max(0, h.userData.life / 1.5);
+            if (h.userData.life <= 0) {
+              scene.remove(h);
+              h.material.dispose();
+              hearts.splice(i, 1);
+            }
+          }
+
+          renderer.render(scene, camera);
+        }
+
+        requestAnimationFrame(loop);
+      } catch (err) {
+        showError('Erro ao iniciar WebGL 3D: ' + (err && err.message ? err.message : err));
+      }
+    }
+  </script>
+</body>
+</html>
